@@ -43,7 +43,7 @@ DATA = ROOT / "data" / "sample"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import readme_block  # noqa: E402
 
-# ---- visual identity (reference palette of the dataviz method, light mode) -------------------
+# ---- figure style (colour palette, light mode) -----------------------------------------------
 SURFACE, INK, INK_2, MUTED, GRID, AXIS = (
     "#fcfcfb",
     "#0b0b0b",

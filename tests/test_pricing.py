@@ -84,7 +84,7 @@ def test_short_maturity_converges_to_payoff(S, opt):
 
 
 # Cases where the sign of S - K differs from the sign of the forward moneyness: these are the
-# cases where the pre-v1.0 code returned a wrong (even negative) price (docs/AUDIT.md, C3).
+# cases where the v0.2.0 code returned a wrong (even negative) price.
 ZERO_VOL_CASES = [
     (105.0, 100.0, 1.0, 0.00, 0.00),
     (98.0, 100.0, 1.0, 0.05, 0.00),  # spot below strike, forward above

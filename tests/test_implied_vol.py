@@ -35,7 +35,7 @@ def test_round_trip(S, T, r, sigma, q, opt):
 
 
 def test_deep_itm_short_dated_is_rejected_not_misreported():
-    """Pre-v1.0 code returned sigma = 1e-6 for this price, generated with sigma = 0.19 (AUDIT M2)."""
+    """v0.2.0 returned sigma = 1e-6 for this price, generated with sigma = 0.19."""
     S, Kd, T, r = 420.0, 310.0, 5 / 252, 0.05
     price = bs.bs_price(S, Kd, T, r, 0.19, "call")
     with pytest.raises(bs.ImpliedVolError, match="not identifiable"):

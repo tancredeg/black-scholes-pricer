@@ -37,14 +37,14 @@ def test_unbiased_when_hedging_at_the_true_volatility(paths):
 
 @pytest.mark.parametrize("q", [0.013, 0.03])
 def test_dividends_are_credited(q):
-    """Regression for AUDIT C4: with q > 0 the old engine was biased by -0.29 (t = -31.7)."""
+    """Regression: with q > 0 the v0.2.0 engine was biased by -0.29 (t = -31.7)."""
     p = bs.simulate_gbm(S0, MU - q, SIGMA, T, 63, 20_000, seed=7)
     res = bs.delta_hedge(p, K, T, R, SIGMA, q=q)
     assert abs(res.mean) < 4 * res.std_error
 
 
 def test_time_step_comes_from_the_grid():
-    """Regression for AUDIT M1: there is no dt argument that could disagree with the paths."""
+    """Regression: there is no dt argument that could disagree with the paths."""
     assert "dt" not in inspect.signature(bs.delta_hedge).parameters
     p = bs.simulate_gbm(S0, MU, SIGMA, 60 / 252, 30, 20_000, seed=5)
     res = bs.delta_hedge(p, K, 60 / 252, R, SIGMA)

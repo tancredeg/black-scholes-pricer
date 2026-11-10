@@ -22,3 +22,18 @@ htmlcov/
 Thumbs.db
 .vscode/
 .idea/
+
+# Working files (not published)
+.claude/
+CLAUDE.md
+docs/
+drafts/
+TODO.md
+PLAN.md
+PROGRESS.md
+TASKS.md
+NOTES.md
+ROADMAP.md
+AUDIT.md
+*_explication.pdf
+*linkedin*

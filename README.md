@@ -120,7 +120,7 @@ Moving the first trade date by 0 to 20 trading days changes the mean P&L between
 
 **Real-data backtest (R4).** SPY daily closes adjusted for dividends (a total-return series, so q = 0), 2020-01-02 to 2024-12-30. Every 21 trading days, sell a 21-day at-the-money call at the VIX close of the inception day, with r from the 3-month T-bill (discount yield converted to a continuous rate), delta-hedge it once a day on the observed closes and hold it to expiry; trades do not overlap. With q = 0 the engine gives the same P&L for a call and a put. Data are frozen in `data/sample/` (sources and checksums in [`data/sample/SOURCE.md`](data/sample/SOURCE.md)).
 
-**Limits, stated rather than hidden.**
+**Limits.**
 
 * Constant volatility and continuous GBM paths: no stochastic volatility, no jumps, no smile. Misspecification is studied as one wrong constant σ.
 * The VIX is not the implied vol of a 21-day at-the-money SPY option: it is a 30-calendar-day, variance-swap-style index on the S&P 500 that includes out-of-the-money puts, so it usually sits above at-the-money implied vol. No SPY option prices are used; one robustness row sells 2 vol points below the VIX.
@@ -171,7 +171,6 @@ tests/                pytest suite, independent reference implementation in test
 data/sample/          frozen SPY, VIX and T-bill series with SHA256SUMS
 results/              CSV tables, summary.json and figures written by run_results.py
 notebooks/demo.ipynb  guided tour, runs offline
-docs/                 Phase 0 audit of the previous version (French) and progress log
 ```
 
 ## References
@@ -186,3 +185,5 @@ docs/                 Phase 0 audit of the previous version (French) and progres
 * Carr, P. and Wu, L. (2009). Variance Risk Premiums. *Review of Financial Studies*, 22(3), 1311–1341.
 * Glasserman, P. (2003). *Monte Carlo Methods in Financial Engineering*. Springer.
 * Hull, J. C. (2022). *Options, Futures, and Other Derivatives*, 11th ed. Pearson.
+
+Built in collaboration with Claude (Anthropic) as a coding assistant.
