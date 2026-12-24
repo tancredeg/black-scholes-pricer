@@ -1,7 +1,7 @@
 # Frozen market data (public sources)
 
-These files are committed so that every result in the README can be regenerated
-offline and bit-for-bit. They are never overwritten by the code; refreshing them
+These files are committed so that every number in the README can be regenerated
+offline (figures may differ slightly with the installed fonts). They are never overwritten by the code; refreshing them
 is a deliberate step (`python scripts/download_data.py`, then update the hashes in
 `SHA256SUMS` and re-run `scripts/run_results.py`).
 
@@ -20,6 +20,7 @@ Notes
 * FRED leaves the value empty on US holidays; the loaders drop those rows and align the series on SPY trading days.
 * Because SPY is adjusted for dividends, it is a total-return series: hedging it with the dividend yield set
   to `q = 0` is the consistent choice.
-* The data are redistributed only to make the research reproducible. Each series remains subject to its
+* The data are redistributed only to make this non-commercial, educational study reproducible; the MIT
+  license of the repository covers the code, not these files. Each series remains subject to its
   provider's terms: Yahoo Finance for SPY; FRED for DTB3 (U.S. Treasury data); for VIXCLS, FRED cites the
   Chicago Board Options Exchange as the copyright holder.

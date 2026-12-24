@@ -1,5 +1,5 @@
 {
-  "bspricer_version": "1.0.0",
+  "bspricer_version": "1.0.1",
   "config": {
     "K": 100.0,
     "S0": 100.0,
@@ -154,6 +154,7 @@
     "a": 12.250354637493338,
     "b": 32.20273509708468,
     "fixed_turnover": 108.84058766151126,
+    "flat_tolerance": 0.03,
     "grid": [
       4,
       6,
@@ -190,7 +191,10 @@
         "at_grid_edge": true,
         "cost_bp": 1,
         "mean_cost_at_n_star": 0.11266421182801485,
+        "n_near_max": 1008,
+        "n_near_min": 1008,
         "n_star": 1008,
+        "n_star_sd": 1008,
         "n_star_theory": 1033.8989682217173,
         "rmse_at_n_star": 0.1645312485211256,
         "rmse_daily": 0.4436179119114514
@@ -199,7 +203,10 @@
         "at_grid_edge": false,
         "cost_bp": 2,
         "mean_cost_at_n_star": 0.16612035102693873,
+        "n_near_max": 504,
+        "n_near_min": 504,
         "n_star": 504,
+        "n_star_sd": 1008,
         "n_star_theory": 506.7284687192965,
         "rmse_at_n_star": 0.23767468032555433,
         "rmse_daily": 0.45017849799654
@@ -208,7 +215,10 @@
         "at_grid_edge": false,
         "cost_bp": 5,
         "mean_cost_at_n_star": 0.26376800924867344,
+        "n_near_max": 252,
+        "n_near_min": 144,
         "n_star": 168,
+        "n_star_sd": 504,
         "n_star_theory": 195.05182329252227,
         "rmse_at_n_star": 0.39065826896260186,
         "rmse_daily": 0.48740598527284446
@@ -217,7 +227,10 @@
         "at_grid_edge": false,
         "cost_bp": 10,
         "mean_cost_at_n_star": 0.40588741843047116,
+        "n_near_max": 126,
+        "n_near_min": 72,
         "n_star": 84,
+        "n_star_sd": 336,
         "n_star_theory": 93.5639404524237,
         "rmse_at_n_star": 0.5765481779644794,
         "rmse_daily": 0.5945131484577999
@@ -226,7 +239,10 @@
         "at_grid_edge": false,
         "cost_bp": 20,
         "mean_cost_at_n_star": 0.6393362831432899,
+        "n_near_max": 56,
+        "n_near_min": 28,
         "n_star": 42,
+        "n_star_sd": 168,
         "n_star_theory": 44.252729299797785,
         "rmse_at_n_star": 0.8663433419184136,
         "rmse_daily": 0.8953288957192002
@@ -353,17 +369,27 @@
   "r4": {
     "best_pnl": 1.370805960011694,
     "best_start": "2020-12-01",
+    "break_even_vol_shift": -0.037865724586665206,
+    "break_even_vol_shift_max": -0.03309752883374908,
+    "break_even_vol_shift_min": -0.04718116218631549,
     "first_date": "2020-01-02",
     "implied_mean": 0.21633220338983047,
     "last_date": "2024-12-04",
     "mean_carry": -0.1253551072562004,
     "mean_gamma": -0.8450975477606898,
     "mean_theta": 1.3746548707055979,
+    "n_offsets": 21,
     "n_trades": 59,
     "offset_mean_max": 0.5388668836707458,
     "offset_mean_min": 0.34259637194347253,
+    "offset_worst_max": -0.9128793353541415,
+    "offset_worst_median": -2.6993332153134064,
+    "offset_worst_min": -4.400715393301512,
+    "offset_worst_min_start": "2020-02-28",
+    "pnl_autocorr_lag1": 0.2673321526342453,
     "pnl_mean": 0.4052831274176277,
     "pnl_mean_se": 0.07720345945985599,
+    "pnl_mean_t_hac": 4.182306077240072,
     "pnl_median": 0.39256754187705667,
     "pnl_over_premium_mean": 0.1560817493721115,
     "pnl_skew": -1.146779654442825,
@@ -385,6 +411,7 @@
       "pnl_mean_se": 0.07720345945985599,
       "pnl_worst": -2.0442422499917434,
       "prob_profit": 0.7966101694915254,
+      "t_hac": 4.182306077240072,
       "variant": "baseline"
     },
     {
@@ -393,7 +420,17 @@
       "pnl_mean_se": 0.07444293461607106,
       "pnl_worst": -1.9715001964542749,
       "prob_profit": 0.6440677966101694,
+      "t_hac": 2.06157377100852,
       "variant": "sold 2 vol points below VIX"
+    },
+    {
+      "n_trades": 59,
+      "pnl_mean": 0.08368549144523905,
+      "pnl_mean_se": 0.07372820347382975,
+      "pnl_worst": -1.9334057666078508,
+      "prob_profit": 0.576271186440678,
+      "t_hac": 0.9258203758248572,
+      "variant": "sold 3 vol points below VIX"
     },
     {
       "n_trades": 59,
@@ -401,6 +438,7 @@
       "pnl_mean_se": 0.07696463589077308,
       "pnl_worst": -2.056521880102248,
       "prob_profit": 0.7796610169491526,
+      "t_hac": 3.9521919251701987,
       "variant": "1 bp one-way cost"
     }
   ]

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 from scipy.optimize import brentq
 
 from bspricer._validation import OptionType, as_float_array, check_option_type
@@ -72,6 +73,8 @@ def bs_implied_vol(
     as_float_array("S", S, positive=True)
     as_float_array("K", K, positive=True)
     as_float_array("T", T, positive=True)
+    if any(np.ndim(value) for value in (price, S, K, T, r, q)):
+        raise ValueError("bs_implied_vol takes scalar inputs; call it once per price")
     if not sigma_max > 0.0:
         raise ValueError("sigma_max must be > 0")
 

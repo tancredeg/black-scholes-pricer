@@ -136,6 +136,17 @@ def test_kamal_derman_formula():
     )
     with pytest.raises(ValueError):
         bs.kamal_derman_std(vega, 0.2, 0)
+    with pytest.raises(ValueError):
+        bs.kamal_derman_std(-vega, 0.2, 100)
+
+
+@pytest.mark.parametrize(
+    "bad", [{"K": -100.0}, {"T": -0.25}, {"sigma_hedge": 0.0}, {"sigma_realized": -0.2}]
+)
+def test_variance_pnl_validates_its_inputs(bad):
+    args = {"K": K, "T": T, "r": R, "sigma_hedge": SIGMA} | bad
+    with pytest.raises(ValueError):
+        bs.variance_pnl(np.array([100.0, 101.0, 99.0]), **args)
 
 
 @pytest.mark.slow

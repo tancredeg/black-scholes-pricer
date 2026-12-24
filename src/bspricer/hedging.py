@@ -268,6 +268,13 @@ def variance_pnl(
     """
     otype = check_option_type(option_type)
     spots = _validate_paths(paths)
+    as_float_array("K", K, positive=True)
+    as_float_array("T", T, positive=True)
+    as_float_array("r", r)
+    as_float_array("q", q)
+    as_float_array("sigma_hedge", sigma_hedge, positive=True)
+    if sigma_realized is not None:
+        as_float_array("sigma_realized", sigma_realized, nonnegative=True)
     n_steps = spots.shape[1] - 1
     dt = T / n_steps
     K_, r_, q_, sh_ = (np.asarray(x, dtype=np.float64) for x in (K, r, q, sigma_hedge))
@@ -301,4 +308,6 @@ def kamal_derman_std(vega: float, sigma: float, n_steps: int) -> float:
     """
     if n_steps < 1:
         raise ValueError("n_steps must be >= 1")
+    as_float_array("vega", vega, nonnegative=True)
+    as_float_array("sigma", sigma, nonnegative=True)
     return float(np.sqrt(np.pi / 4.0) * sigma * vega / np.sqrt(n_steps))

@@ -67,6 +67,11 @@ def test_implied_vol_is_monotone_in_price():
     assert np.all(np.diff(vols) > 0)
 
 
+def test_array_inputs_are_rejected():
+    with pytest.raises(ValueError, match="scalar inputs"):
+        bs.bs_implied_vol(np.array([4.0, 5.0]), 100.0, 100.0, 0.25, 0.03)
+
+
 @pytest.mark.parametrize("kwargs", [{"T": 0.0}, {"S": -1.0}, {"price": math.nan}])
 def test_invalid_inputs_raise(kwargs):
     args = {"price": 5.0, "S": 100.0, "K": 100.0, "T": 1.0, "r": 0.0}

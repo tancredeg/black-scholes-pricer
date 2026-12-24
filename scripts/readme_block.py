@@ -34,50 +34,34 @@ def key_results(s: dict[str, Any]) -> str:
     opt = {o["cost_bp"]: o for o in r2["optimum"]}
     interior = [c for c in sorted(opt) if not opt[c]["at_grid_edge"]]
     n_star = " / ".join(str(opt[c]["n_star"]) for c in interior)
-    n_theory = " / ".join(f"{opt[c]['n_star_theory']:.0f}" for c in interior)
     costs = " / ".join(str(c) for c in interior)
-    lo, hi = r1["slope_ci95"]
-    choice = {(row["hedge_vol"], row["n_rebalances"]): row for row in s["r3_choice"]}
-    fine_n = r1["finest_n"]
-    implied_fine, realised_fine = choice[("implied", fine_n)], choice[("realised", fine_n)]
+    mid = opt[10]
     rows = [
         (
-            "**R1** Replication error vs. rebalancing frequency (Monte Carlo)",
-            f"log-log slope **{_num(r1['slope'], 3)}** (95 % CI {_num(lo, 3)} to {_num(hi, 3)}) "
-            f"for N ≥ 63; daily hedge leaves sd = {_pct(r1['daily_sd_pct_premium'] / 100, 1)} of the premium, "
-            f"{r1['daily_ratio_kd']:.2f}× the Kamal-Derman value",
+            "**R1** Replication error vs. number of rebalances N",
+            f"log-log slope **{_num(r1['slope'], 3)}**; daily hedge: sd = "
+            f"{_pct(r1['daily_sd_pct_premium'] / 100, 1)} of the premium",
             "The error decays like 1/√N: halving it takes four times as many rebalances.",
         ),
         (
-            "**R2** Optimal rebalancing with proportional costs",
-            f"N\\* = **{n_star}** rebalances at {costs} bp one-way cost "
-            f"(model: {n_theory}); at {min(opt)} bp the RMSE still falls at the finest grid point, "
-            f"N = {opt[min(opt)]['n_star']} (model: {opt[min(opt)]['n_star_theory']:.0f})",
-            "Each doubling of the cost roughly halves the optimal number of rebalances "
-            "(N\\* ∝ 1/c to leading order).",
+            "**R2** Optimal N with proportional costs",
+            f"RMSE-optimal N\\* = **{n_star}** at {costs} bp one-way",
+            f"The optimum is flat: at 10 bp, N from {mid['n_near_min']} to {mid['n_near_max']} is within "
+            f"{_pct(r2['flat_tolerance'])} of the minimum. Read N\\* as an order of magnitude.",
         ),
         (
-            f"**R3** Misspecified volatility (sold at σᵢ, realised σᵣ = {_pct(cfg['sigma'])})",
-            f"mean P&L = dollar-gamma × variance gap to within "
-            f"{r3['max_abs_mean_minus_predicted_in_se']:.1f} SE for σᵢ from "
-            f"{_pct(s['r3_table'][0]['sigma_implied'])} to {_pct(s['r3_table'][-1]['sigma_implied'])}; "
-            f"at σᵢ = {_pct(r3['sigma_rich'])}, path-wise R² **{r3['r2_dollar_gamma_proxy']:.2f}** "
-            f"vs {r3['r2_raw_variance_gap']:.2f} for realised vol alone",
-            f"The P&L depends on *where* variance is realised: with realised vol within ±0.5 pt of "
-            f"{_pct(cfg['sigma'])}, it still ranges from {_num(r3['bucket_p5'])} to {_num(r3['bucket_p95'])} "
-            f"(5th–95th pct.). Hedging at the realised instead of the implied vol cuts its sd from "
-            f"{_num(implied_fine['pnl_sd'])} to {_num(realised_fine['pnl_sd'])} "
-            f"(N = {fine_n}).",
+            f"**R3** Sold at {_pct(r3['sigma_rich'])} vol, realised {_pct(cfg['sigma'])}",
+            f"R² of the P&L: **{r3['r2_dollar_gamma_proxy']:.2f}** on the dollar-gamma-weighted variance gap, "
+            f"{r3['r2_raw_variance_gap']:.2f} on realised vol alone",
+            "The P&L depends on *where* variance is realised, not only on how much.",
         ),
         (
-            "**R4** SPY 2020–2024: short 1-month ATM call sold at the VIX, hedged daily on real closes",
-            f"{r4['n_trades']} monthly trades: mean **{_signed(r4['pnl_mean'])}** (SE {_num(r4['pnl_mean_se'])}) "
-            f"per 100 notional ({_pct(r4['pnl_over_premium_mean'])} of the premium), "
-            f"{_pct(r4['prob_profit'])} positive; VIX above realised vol in {_pct(r4['share_implied_above_realized'])} "
-            "of months",
-            f"Selling implied vol earned a premium, paid for by crash risk: the worst month "
-            f"({r4['worst_start'][:7]}, sold at {_pct(r4['worst_implied'])}, realised {_pct(r4['worst_realized'])}) "
-            f"lost {_num(-r4['worst_pnl'])}, about {(-r4['worst_pnl'] / r4['pnl_mean']):.0f} average months.",
+            "**R4** SPY 2020–2024: 1-month ATM call sold at the VIX, hedged daily",
+            f"mean **{_signed(r4['pnl_mean'])}** per trade (t = {_num(r4['pnl_mean_t_hac'], 1)}), "
+            f"zero if sold {_num(-100 * r4['break_even_vol_shift'], 1)} vol points below the VIX; worst trade "
+            f"**{_num(r4['worst_pnl'])}**, or {_num(r4['offset_worst_min'])} for the least favourable start date",
+            "Selling at the VIX earned a premium, but its size rests on the assumed selling vol "
+            "and its tail on the calendar.",
         ),
     ]
     lines = ["| Result | Measurement | Interpretation |", "|---|---|---|"]
@@ -128,18 +112,25 @@ def details(s: dict[str, Any]) -> str:
         f"{_num(r2['initial_trade_notional'], 1)}) and b = {_num(r2['b'], 1)} (fit error ≤ "
         f"{_pct(r2['turnover_fit_max_rel_error'], 1)}).",
         "",
-        "| one-way cost | N\\* (simulated) | N\\* (model) | RMSE at N\\* | mean cost at N\\* | RMSE if daily |",
-        "|---:|---:|---:|---:|---:|---:|",
+        "| one-way cost | N\\* (simulated) | near-optimal N | N\\* (model) | RMSE at N\\* | mean cost at N\\* | "
+        "RMSE if daily | N minimising sd only |",
+        "|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for o in r2["optimum"]:
         n_star = f"≥ {o['n_star']}" if o["at_grid_edge"] else str(o["n_star"])
+        lo, hi = o["n_near_min"], o["n_near_max"]
+        near = "grid edge" if o["at_grid_edge"] else str(lo) if lo == hi else f"{lo}–{hi}"
+        n_sd = f"≥ {o['n_star_sd']}" if o["n_star_sd"] == r2["grid"][-1] else str(o["n_star_sd"])
         out.append(
-            f"| {o['cost_bp']} bp | {n_star} | {o['n_star_theory']:.0f} | {o['rmse_at_n_star']:.3f} | "
-            f"{o['mean_cost_at_n_star']:.3f} | {o['rmse_daily']:.3f} |"
+            f"| {o['cost_bp']} bp | {n_star} | {near} | {o['n_star_theory']:.0f} | "
+            f"{o['rmse_at_n_star']:.3f} | {o['mean_cost_at_n_star']:.3f} | {o['rmse_daily']:.3f} | {n_sd} |"
         )
     out += [
         "",
-        f"Fitted scaling of the simulated optimum: N\\* ∝ c^{_num(r2['n_star_cost_exponent'])}.",
+        f"Near-optimal: RMSE within {_pct(r2['flat_tolerance'])} of the minimum on the grid. Fitted scaling of the "
+        f"simulated optimum: N\\* ∝ c^{_num(r2['n_star_cost_exponent'])}. The RMSE penalises the mean cost; a seller "
+        "who charges the expected cost in the premium only minimises the standard deviation, and the optimum "
+        "(last column) is then several times higher.",
         "",
         "![R2: RMSE versus rebalancing frequency for several cost levels](results/figures/r2_costs.png)",
         "",
@@ -164,7 +155,8 @@ def details(s: dict[str, Any]) -> str:
         f"Path dependence at σᵢ = {_pct(r3['sigma_rich'])}: regressing the P&L on the path-wise proxy "
         f"Σ ½ Γ S² (σᵢ²Δt − δS²/S²) gives slope {_num(r3['proxy_slope'], 3)} and R² {r3['r2_dollar_gamma_proxy']:.3f}; "
         f"on σᵢ² − σ̂ᵣ² alone, R² {r3['r2_raw_variance_gap']:.3f}. Among the {r3['bucket_n']:,} paths whose "
-        f"realised vol is within ±0.5 pt of {_pct(cfg['sigma'])}, those ending within 2 % of the strike "
+        f"realised vol is within ±0.5 pt of {_pct(cfg['sigma'])}, the P&L ranges from {_num(r3['bucket_p5'])} to "
+        f"{_num(r3['bucket_p95'])} (5th–95th percentile), and those ending within 2 % of the strike "
         f"earn {_num(r3['bucket_mean_near_strike'])} on average against {_num(r3['bucket_mean_far'])} for "
         "the others: gamma is largest there.",
         "",
@@ -191,24 +183,35 @@ def details(s: dict[str, Any]) -> str:
         "",
         f"{r4['n_trades']} non-overlapping 21-trading-day trades from {r4['first_date']} to {r4['last_date']}. "
         f"Mean implied (VIX) {_pct(r4['implied_mean'], 1)}, mean realised {_pct(r4['realized_mean'], 1)}; "
-        f"median P&L {_signed(r4['pnl_median'])}, skewness {_num(r4['pnl_skew'])}. Mean attribution per trade: "
+        f"median P&L {_signed(r4['pnl_median'])}, skewness {_num(r4['pnl_skew'])}; the mean P&L is "
+        f"{_pct(r4['pnl_over_premium_mean'])} of the premium. The VIX was above realised vol in "
+        f"{_pct(r4['share_implied_above_realized'])} of months. The worst trade ({r4['worst_start']}) was sold at "
+        f"{_pct(r4['worst_implied'])} and realised {_pct(r4['worst_realized'])}. Mean attribution per trade: "
         f"theta {_signed(r4['mean_theta'])}, gamma {_signed(r4['mean_gamma'])}, carry {_signed(r4['mean_carry'])}. "
         f"Path-wise R² of the dollar-gamma proxy {r4['r2_dollar_gamma_proxy']:.2f}, of VIX² − σ̂² alone "
         f"{r4['r2_raw_variance_gap']:.2f}.",
         "",
-        "| variant | trades | mean P&L | SE | P(P&L > 0) | worst |",
-        "|---|---:|---:|---:|---:|---:|",
+        "| variant | trades | mean P&L | SE | t (Newey-West) | P(P&L > 0) | worst |",
+        "|---|---:|---:|---:|---:|---:|---:|",
     ]
     for row in s["r4_robustness"]:
         out.append(
             f"| {row['variant']} | {row['n_trades']} | {_signed(row['pnl_mean'], 3)} | {row['pnl_mean_se']:.3f} | "
-            f"{_pct(row['prob_profit'], 1)} | {_signed(row['pnl_worst'])} |"
+            f"{_num(row['t_hac'], 1)} | {_pct(row['prob_profit'], 1)} | {_signed(row['pnl_worst'])} |"
         )
     out += [
         "",
-        f"Moving the first trade date by 0 to 20 trading days changes the mean P&L between "
-        f"{_signed(r4['offset_mean_min'], 3)} and {_signed(r4['offset_mean_max'], 3)}. "
-        "The standard errors assume independent months.",
+        "SE assumes independent months; t uses a Newey-West standard error with 3 lags, because consecutive "
+        f"trades are positively correlated (lag-1 autocorrelation {_num(r4['pnl_autocorr_lag1'])}).",
+        "",
+        f"**Selling vol.** The mean P&L is zero when the option is sold {_num(-100 * r4['break_even_vol_shift'], 1)} "
+        f"vol points below the VIX ({_num(-100 * r4['break_even_vol_shift_max'], 1)} to "
+        f"{_num(-100 * r4['break_even_vol_shift_min'], 1)} points across start dates).",
+        "",
+        f"**Start date.** The first trade date is arbitrary. Over the {r4['n_offsets']} possible calendars the mean P&L "
+        f"stays between {_signed(r4['offset_mean_min'])} and {_signed(r4['offset_mean_max'])}, but the worst trade ranges "
+        f"from {_num(r4['offset_worst_max'])} to {_num(r4['offset_worst_min'])} (sold on {r4['offset_worst_min_start']}), "
+        f"median {_num(r4['offset_worst_median'])}. A single calendar says little about the tail.",
         "",
         "</details>",
     ]

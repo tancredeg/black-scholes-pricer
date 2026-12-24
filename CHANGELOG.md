@@ -1,5 +1,22 @@
 # Changelog
 
+## v1.0.1 — 2026-12-24
+
+### Changed
+* **R4**: reports the worst trade over the 21 possible start dates (−0.91 to −4.40, against −2.04
+  for the published calendar), the selling vol at which the mean P&L is zero, a variant sold
+  3 vol points below the VIX, and Newey-West t-statistics. The mean P&L is unchanged.
+* **R2**: reports the range of near-optimal N and the optimum when only the standard deviation is
+  minimised. The optimal N are unchanged.
+* README: shorter results table, clone command, references limited to those used.
+* Limits: the R4 option is European and written on the dividend-adjusted series; the VIX may exceed
+  the at-the-money implied vol, so the size of the premium is not established.
+
+### Fixed
+* `variance_pnl` and `kamal_derman_std` validate their inputs (a negative maturity returned 0).
+* `bs_implied_vol` rejects array inputs with an explicit message.
+* CI actions updated to their Node 24 versions.
+
 ## v1.0.0 — 2026-10-28
 
 Rewrite of v0.2.0. The public API changed; v0.2.0 remains available at commit `6339479`.

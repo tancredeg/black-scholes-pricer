@@ -13,7 +13,8 @@ The P&L of trade *i* is, to leading order (see :mod:`bspricer.hedging`),
         - (\delta S_k / S_k)^2\big],
 
 i.e. the gap between implied and realised variance weighted by the dollar gamma along
-the path. A positive average P&L is the variance risk premium.
+the path. A positive average P&L is consistent with a variance risk premium, but it also
+contains the gap between the VIX and the at-the-money implied vol, which is not observed here.
 
 Reference: Carr, P. and Wu, L. (2009). Variance Risk Premiums. *Review of Financial
 Studies*, 22(3), 1311-1341.

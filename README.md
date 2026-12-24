@@ -4,7 +4,7 @@
 ![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-blue)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**How much does a discretely rebalanced delta hedge leak, through rebalancing frequency, transaction costs and a wrong volatility, and what did selling SPY volatility at the VIX actually earn in 2020–2024?** Measured with a tested Black-Scholes-Merton library, Monte Carlo with common random numbers, an exact gamma / theta / carry attribution of the hedged P&L, and a backtest on real SPY closes.
+**How much does a discretely rebalanced delta hedge leak, through rebalancing frequency, transaction costs and a wrong volatility, and what would selling SPY volatility at the VIX have earned in 2020–2024?** Measured with a tested Black-Scholes-Merton library, Monte Carlo with common random numbers, an exact gamma / theta / carry attribution of the hedged P&L, and a backtest on real SPY closes.
 
 ## Key results
 
@@ -13,10 +13,10 @@ Every number below is written by `scripts/run_results.py` into `results/` and co
 <!-- BEGIN GENERATED: key-results -->
 | Result | Measurement | Interpretation |
 |---|---|---|
-| **R1** Replication error vs. rebalancing frequency (Monte Carlo) | log-log slope **−0.496** (95 % CI −0.502 to −0.490) for N ≥ 63; daily hedge leaves sd = 10.1 % of the premium, 1.00× the Kamal-Derman value | The error decays like 1/√N: halving it takes four times as many rebalances. |
-| **R2** Optimal rebalancing with proportional costs | N\* = **504 / 168 / 84 / 42** rebalances at 2 / 5 / 10 / 20 bp one-way cost (model: 507 / 195 / 94 / 44); at 1 bp the RMSE still falls at the finest grid point, N = 1008 (model: 1034) | Each doubling of the cost roughly halves the optimal number of rebalances (N\* ∝ 1/c to leading order). |
-| **R3** Misspecified volatility (sold at σᵢ, realised σᵣ = 20 %) | mean P&L = dollar-gamma × variance gap to within 2.0 SE for σᵢ from 14 % to 26 %; at σᵢ = 24 %, path-wise R² **0.97** vs 0.49 for realised vol alone | The P&L depends on *where* variance is realised: with realised vol within ±0.5 pt of 20 %, it still ranges from 0.26 to 1.47 (5th–95th pct.). Hedging at the realised instead of the implied vol cuts its sd from 0.29 to 0.11 (N = 1008). |
-| **R4** SPY 2020–2024: short 1-month ATM call sold at the VIX, hedged daily on real closes | 59 monthly trades: mean **+0.41** (SE 0.08) per 100 notional (16 % of the premium), 80 % positive; VIX above realised vol in 81 % of months | Selling implied vol earned a premium, paid for by crash risk: the worst month (2020-03, sold at 32 %, realised 90 %) lost 2.04, about 5 average months. |
+| **R1** Replication error vs. number of rebalances N | log-log slope **−0.496**; daily hedge: sd = 10.1 % of the premium | The error decays like 1/√N: halving it takes four times as many rebalances. |
+| **R2** Optimal N with proportional costs | RMSE-optimal N\* = **504 / 168 / 84 / 42** at 2 / 5 / 10 / 20 bp one-way | The optimum is flat: at 10 bp, N from 72 to 126 is within 3 % of the minimum. Read N\* as an order of magnitude. |
+| **R3** Sold at 24 % vol, realised 20 % | R² of the P&L: **0.97** on the dollar-gamma-weighted variance gap, 0.49 on realised vol alone | The P&L depends on *where* variance is realised, not only on how much. |
+| **R4** SPY 2020–2024: 1-month ATM call sold at the VIX, hedged daily | mean **+0.41** per trade (t = 4.2), zero if sold 3.8 vol points below the VIX; worst trade **−2.04**, or −4.40 for the least favourable start date | Selling at the VIX earned a premium, but its size rests on the assumed selling vol and its tail on the calendar. |
 
 ![R1: replication error versus rebalancing frequency](results/figures/r1_replication_error.png)
 
@@ -50,15 +50,15 @@ Slope over all N from 4: −0.485 (95 % CI −0.488 to −0.482). At N = 4 the s
 
 Criterion: N\* minimises the RMSE of the total P&L, costs included, on the grid of divisors of 1008. Model: sd² ≈ a/N and traded notional ≈ F + b√N, with a = 12.25, F = 108.8 (entry and exit trades; the initial delta alone is 55.0) and b = 32.2 (fit error ≤ 4.4 %).
 
-| one-way cost | N\* (simulated) | N\* (model) | RMSE at N\* | mean cost at N\* | RMSE if daily |
-|---:|---:|---:|---:|---:|---:|
-| 1 bp | ≥ 1008 | 1034 | 0.165 | 0.113 | 0.444 |
-| 2 bp | 504 | 507 | 0.238 | 0.166 | 0.450 |
-| 5 bp | 168 | 195 | 0.391 | 0.264 | 0.487 |
-| 10 bp | 84 | 94 | 0.577 | 0.406 | 0.595 |
-| 20 bp | 42 | 44 | 0.866 | 0.639 | 0.895 |
+| one-way cost | N\* (simulated) | near-optimal N | N\* (model) | RMSE at N\* | mean cost at N\* | RMSE if daily | N minimising sd only |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 bp | ≥ 1008 | grid edge | 1034 | 0.165 | 0.113 | 0.444 | ≥ 1008 |
+| 2 bp | 504 | 504 | 507 | 0.238 | 0.166 | 0.450 | ≥ 1008 |
+| 5 bp | 168 | 144–252 | 195 | 0.391 | 0.264 | 0.487 | 504 |
+| 10 bp | 84 | 72–126 | 94 | 0.577 | 0.406 | 0.595 | 336 |
+| 20 bp | 42 | 28–56 | 44 | 0.866 | 0.639 | 0.895 | 168 |
 
-Fitted scaling of the simulated optimum: N\* ∝ c^−1.08.
+Near-optimal: RMSE within 3 % of the minimum on the grid. Fitted scaling of the simulated optimum: N\* ∝ c^−1.08. The RMSE penalises the mean cost; a seller who charges the expected cost in the premium only minimises the standard deviation, and the optimum (last column) is then several times higher.
 
 ![R2: RMSE versus rebalancing frequency for several cost levels](results/figures/r2_costs.png)
 
@@ -78,7 +78,7 @@ Paths at σᵣ = 20 %, daily rebalancing; the option is sold and hedged at σᵢ
 | 24 % | +0.793 | 0.004 | +0.797 | +0.798 | 0.515 | 96.5 % |
 | 26 % | +1.192 | 0.004 | +1.195 | +1.197 | 0.585 | 99.5 % |
 
-Path dependence at σᵢ = 24 %: regressing the P&L on the path-wise proxy Σ ½ Γ S² (σᵢ²Δt − δS²/S²) gives slope 1.020 and R² 0.974; on σᵢ² − σ̂ᵣ² alone, R² 0.490. Among the 4,405 paths whose realised vol is within ±0.5 pt of 20 %, those ending within 2 % of the strike earn 1.29 on average against 0.69 for the others: gamma is largest there.
+Path dependence at σᵢ = 24 %: regressing the P&L on the path-wise proxy Σ ½ Γ S² (σᵢ²Δt − δS²/S²) gives slope 1.020 and R² 0.974; on σᵢ² − σ̂ᵣ² alone, R² 0.490. Among the 4,405 paths whose realised vol is within ±0.5 pt of 20 %, the P&L ranges from 0.26 to 1.47 (5th–95th percentile), and those ending within 2 % of the strike earn 1.29 on average against 0.69 for the others: gamma is largest there.
 
 Which volatility to hedge with (sold at σᵢ, Ahmad-Wilmott 2005):
 
@@ -97,15 +97,20 @@ Locked-in value e^{rT}(V(σᵢ) − V(σᵣ)) = +0.798: hedging at the realised 
 
 <details><summary><b>R4</b> SPY backtest, robustness</summary>
 
-59 non-overlapping 21-trading-day trades from 2020-01-02 to 2024-12-04. Mean implied (VIX) 21.6 %, mean realised 17.6 %; median P&L +0.39, skewness −1.15. Mean attribution per trade: theta +1.37, gamma −0.85, carry −0.13. Path-wise R² of the dollar-gamma proxy 0.98, of VIX² − σ̂² alone 0.52.
+59 non-overlapping 21-trading-day trades from 2020-01-02 to 2024-12-04. Mean implied (VIX) 21.6 %, mean realised 17.6 %; median P&L +0.39, skewness −1.15; the mean P&L is 16 % of the premium. The VIX was above realised vol in 81 % of months. The worst trade (2020-03-04) was sold at 32 % and realised 90 %. Mean attribution per trade: theta +1.37, gamma −0.85, carry −0.13. Path-wise R² of the dollar-gamma proxy 0.98, of VIX² − σ̂² alone 0.52.
 
-| variant | trades | mean P&L | SE | P(P&L > 0) | worst |
-|---|---:|---:|---:|---:|---:|
-| baseline | 59 | +0.405 | 0.077 | 79.7 % | −2.04 |
-| sold 2 vol points below VIX | 59 | +0.191 | 0.074 | 64.4 % | −1.97 |
-| 1 bp one-way cost | 59 | +0.382 | 0.077 | 78.0 % | −2.06 |
+| variant | trades | mean P&L | SE | t (Newey-West) | P(P&L > 0) | worst |
+|---|---:|---:|---:|---:|---:|---:|
+| baseline | 59 | +0.405 | 0.077 | 4.2 | 79.7 % | −2.04 |
+| sold 2 vol points below VIX | 59 | +0.191 | 0.074 | 2.1 | 64.4 % | −1.97 |
+| sold 3 vol points below VIX | 59 | +0.084 | 0.074 | 0.9 | 57.6 % | −1.93 |
+| 1 bp one-way cost | 59 | +0.382 | 0.077 | 4.0 | 78.0 % | −2.06 |
 
-Moving the first trade date by 0 to 20 trading days changes the mean P&L between +0.343 and +0.539. The standard errors assume independent months.
+SE assumes independent months; t uses a Newey-West standard error with 3 lags, because consecutive trades are positively correlated (lag-1 autocorrelation 0.27).
+
+**Selling vol.** The mean P&L is zero when the option is sold 3.8 vol points below the VIX (3.3 to 4.7 points across start dates).
+
+**Start date.** The first trade date is arbitrary. Over the 21 possible calendars the mean P&L stays between +0.34 and +0.54, but the worst trade ranges from −0.91 to −4.40 (sold on 2020-02-28), median −2.70. A single calendar says little about the tail.
 
 </details>
 <!-- END GENERATED: details -->
@@ -118,29 +123,34 @@ Moving the first trade date by 0 to 20 trading days changes the mean P&L between
 
 **Monte Carlo design (R1–R3).** At-the-money call, S₀ = K = 100, T = 3 months (63 trading days), r = 3 %, q = 0, realised σ = 20 %, real-world drift 7 %. Paths are simulated once on a grid of 1,008 steps (16 per trading day); a hedge rebalanced N times observes the same paths every 1,008/N steps (common random numbers), so differences between frequencies are not sampling noise. Seeds are fixed.
 
-**Real-data backtest (R4).** SPY daily closes adjusted for dividends (a total-return series, so q = 0), 2020-01-02 to 2024-12-30. Every 21 trading days, sell a 21-day at-the-money call at the VIX close of the inception day, with r from the 3-month T-bill (discount yield converted to a continuous rate), delta-hedge it once a day on the observed closes and hold it to expiry; trades do not overlap. With q = 0 the engine gives the same P&L for a call and a put. Data are frozen in `data/sample/` (sources and checksums in [`data/sample/SOURCE.md`](data/sample/SOURCE.md)).
+**Real-data backtest (R4).** SPY daily closes adjusted for dividends (a total-return series, so q = 0), 2020-01-02 to 2024-12-30. Every 21 trading days, sell a 21-day at-the-money call at the VIX close of the inception day, with r from the 3-month T-bill (discount yield converted to a continuous rate), delta-hedge it once a day on the observed closes and hold it to expiry; the hedging volatility stays at the inception VIX and trades do not overlap. With q = 0 the engine gives the same P&L for a call and a put. Data are frozen in `data/sample/` (sources and checksums in [`data/sample/SOURCE.md`](data/sample/SOURCE.md)).
 
 **Limits.**
 
 * Constant volatility and continuous GBM paths: no stochastic volatility, no jumps, no smile. Misspecification is studied as one wrong constant σ.
-* The VIX is not the implied vol of a 21-day at-the-money SPY option: it is a 30-calendar-day, variance-swap-style index on the S&P 500 that includes out-of-the-money puts, so it usually sits above at-the-money implied vol. No SPY option prices are used; one robustness row sells 2 vol points below the VIX.
+* The VIX is not the implied vol of a 21-day at-the-money SPY option: it is a 30-calendar-day, variance-swap-style index on the S&P 500 that includes out-of-the-money puts, so it usually sits above at-the-money implied vol. No SPY option prices are used, so the size of the R4 premium is not established: the robustness table sells 2 and 3 vol points below the VIX and reports the break-even.
+* The R4 option is a European option on the dividend-adjusted series, not a listed SPY option (American, written on the price).
 * Daily closes only: the real-data hedge is rebalanced once a day, and realised vol is close-to-close.
 * Costs are linear in traded notional: no market impact, no bid-ask on the option itself, no funding spread or margin.
-* 2020–2024 contains one crash and 59 independent months; standard errors assume independence. The backtest illustrates the mechanics of the variance risk premium, it is not an investment strategy.
+* 2020–2024 contains one crash and 59 non-overlapping months, so the tail of R4 depends on the start date (see its robustness section). The backtest illustrates the mechanics of the variance risk premium, it is not an investment strategy.
 * Day count: 252 trading days per year for the hedging grid and the annualisation of realised vol; T-bill rates on an actual/365 basis.
 
 ## Reproduce
 
 ```bash
+git clone https://github.com/tancredeg/black-scholes-pricer
+cd black-scholes-pricer
 pip install -e ".[dev]"          # Python >= 3.12, pinned dependencies
-python scripts/run_results.py    # regenerates results/, the figures and the tables above (about 30 s)
+python scripts/run_results.py    # regenerates results/, the figures and the tables above (under a minute)
 ```
 
 Quality gates, also run by CI on Python 3.12, 3.13 and 3.14:
 
 ```bash
 python -m pytest                 # identities, limits, convergence, regression on frozen data, README check
-ruff check . && ruff format --check . && mypy
+ruff check .
+ruff format --check .
+mypy
 ```
 
 ```python
@@ -178,9 +188,8 @@ notebooks/demo.ipynb  guided tour, runs offline
 * Black, F. and Scholes, M. (1973). The Pricing of Options and Corporate Liabilities. *Journal of Political Economy*, 81(3), 637–654.
 * Merton, R. C. (1973). Theory of Rational Option Pricing. *Bell Journal of Economics and Management Science*, 4(1), 141–183.
 * Cox, J. C., Ross, S. A. and Rubinstein, M. (1979). Option Pricing: A Simplified Approach. *Journal of Financial Economics*, 7(3), 229–263.
-* Leland, H. E. (1985). Option Pricing and Replication with Transactions Costs. *Journal of Finance*, 40(5), 1283–1301.
+* Newey, W. K. and West, K. D. (1987). A Simple, Positive Semi-Definite, Heteroskedasticity and Autocorrelation Consistent Covariance Matrix. *Econometrica*, 55(3), 703–708.
 * Kamal, M. and Derman, E. (1999). Correcting Black-Scholes. *Risk*, 12(1), 82–85.
-* Bakshi, G. and Kapadia, N. (2003). Delta-Hedged Gains and the Negative Market Volatility Risk Premium. *Review of Financial Studies*, 16(2), 527–566.
 * Ahmad, R. and Wilmott, P. (2005). Which Free Lunch Would You Like Today, Sir? Delta Hedging, Volatility Arbitrage and Optimal Portfolios. *Wilmott Magazine*.
 * Carr, P. and Wu, L. (2009). Variance Risk Premiums. *Review of Financial Studies*, 22(3), 1311–1341.
 * Glasserman, P. (2003). *Monte Carlo Methods in Financial Engineering*. Springer.

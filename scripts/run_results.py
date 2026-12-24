@@ -1,6 +1,6 @@
 """Regenerate every table and figure of the README from the code and the frozen data.
 
-    python scripts/run_results.py             # full run (about 1 minute), rewrites results/ and README
+    python scripts/run_results.py             # full run (under a minute), rewrites results/ and README
     python scripts/run_results.py --quick     # small sample, for smoke tests
     python scripts/run_results.py --quick --out /tmp/results --no-readme
 
@@ -8,11 +8,12 @@ Results
 -------
 R1  Replication error of a daily-to-intraday delta hedge versus the number of rebalances N
     (Monte Carlo, common random numbers), log-log slope against the 1/sqrt(N) law.
-R2  Proportional transaction costs: RMSE of the total hedged P&L versus N, optimal N*.
+R2  Proportional transaction costs: RMSE of the total hedged P&L versus N, optimal N*,
+    how flat the optimum is and how it moves when only the standard deviation is minimised.
 R3  Misspecified volatility: P&L when selling and hedging at sigma_i != sigma_r, its
     explanation by dollar gamma x variance gap, path dependence, choice of hedge vol.
 R4  Real data: monthly short ATM option on SPY 2020-2024 sold at the VIX and delta-hedged
-    daily on the observed closes.
+    daily on the observed closes; sensitivity to the selling vol and to the start date.
 
 Every random draw uses a fixed seed; every number printed in the README is read from
 results/summary.json, which this script writes.
@@ -81,6 +82,8 @@ QUICK = Config(n_paths=2_000, n_fine=252)
 R1_GRID = (4, 7, 9, 12, 21, 42, 63, 126, 252, 504, 1008)
 COSTS_BP = (0, 1, 2, 5, 10, 20)
 SIGMA_GRID = (0.14, 0.16, 0.18, 0.20, 0.22, 0.24, 0.26)
+FLAT_TOL = 0.03  # N counts as near-optimal if its RMSE is within 3 % of the minimum
+HORIZON = 21  # R4: option maturity and spacing between trades, in trading days
 
 
 def _style() -> None:
@@ -306,11 +309,16 @@ def r2_costs(fine: np.ndarray, cfg: Config) -> tuple[pd.DataFrame, dict[str, Any
     for c_bp in COSTS_BP[1:]:
         sub = table[table["cost_bp"] == c_bp].reset_index(drop=True)
         best = sub.loc[sub["pnl_rmse"].idxmin()]
+        near = sub.loc[sub["pnl_rmse"] <= (1.0 + FLAT_TOL) * best["pnl_rmse"], "n_rebalances"]
         optimum.append(
             {
                 "cost_bp": c_bp,
                 "n_star": int(best["n_rebalances"]),
                 "n_star_theory": n_star_theory(c_bp * 1e-4),
+                "n_near_min": int(near.min()),
+                "n_near_max": int(near.max()),
+                # Expected cost charged in the premium: only the dispersion is left to minimise.
+                "n_star_sd": int(sub.loc[sub["pnl_sd"].idxmin(), "n_rebalances"]),
                 "rmse_at_n_star": float(best["pnl_rmse"]),
                 "mean_cost_at_n_star": float(best["mean_cost"]),
                 "rmse_daily": float(sub.loc[sub["n_rebalances"] == 63, "pnl_rmse"].iloc[0]),
@@ -332,6 +340,7 @@ def r2_costs(fine: np.ndarray, cfg: Config) -> tuple[pd.DataFrame, dict[str, Any
         * cfg.S0,
         "n_star_cost_exponent": float(exponent),
         "grid": grid,
+        "flat_tolerance": FLAT_TOL,
         "optimum": optimum,
     }
 
@@ -506,13 +515,38 @@ def fig_r3(scatter: pd.DataFrame, summary: dict[str, Any], cfg: Config, path: Pa
 # ---- R4 ---------------------------------------------------------------------------------------
 
 
+def hac_std_error(x: pd.Series, lags: int | None = None) -> float:
+    """Newey-West (1987) standard error of the mean, Bartlett kernel.
+
+    Default lag length: floor(4 (n / 100)^(2/9)), i.e. 3 for the 59 trades of R4.
+    """
+    e = x.to_numpy(dtype=float) - float(x.mean())
+    n = e.size
+    if lags is None:
+        lags = math.floor(4.0 * (n / 100.0) ** (2.0 / 9.0))
+    long_run = float(e @ e) / n
+    for lag in range(1, lags + 1):
+        long_run += 2.0 * (1.0 - lag / (lags + 1.0)) * float(e[lag:] @ e[:-lag]) / n
+    return math.sqrt(long_run / n)
+
+
+def break_even_vol_shift(market: pd.DataFrame, offset: int = 0) -> float:
+    """Shift added to the VIX at which the mean P&L of the backtest is zero."""
+
+    def mean_pnl(shift: float) -> float:
+        trades = bs.short_vol_backtest(market, HORIZON, offset=offset, vol_shift=shift)
+        return float(trades["pnl"].mean())
+
+    return float(brentq(mean_pnl, -0.09, 0.0, xtol=1e-6))
+
+
 def r4_spy(data_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, Any]]:
     market = bs.align_market_data(
         bs.load_price_series(data_dir / "SPY_2020_2024.csv"),
         bs.load_fred_series(data_dir / "VIXCLS_2020_2024.csv"),
         bs.load_fred_series(data_dir / "DTB3_2020_2024.csv"),
     )
-    trades = bs.short_vol_backtest(market, horizon=21)
+    trades = bs.short_vol_backtest(market, HORIZON)
     pnl = trades["pnl"]
     n = len(trades)
     worst = trades.loc[pnl.idxmin()]
@@ -521,21 +555,27 @@ def r4_spy(data_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, Any]]:
     for label, kwargs in (
         ("baseline", {}),
         ("sold 2 vol points below VIX", {"vol_shift": -0.02}),
+        ("sold 3 vol points below VIX", {"vol_shift": -0.03}),
         ("1 bp one-way cost", {"cost": 1e-4}),
     ):
-        t = trades if not kwargs else bs.short_vol_backtest(market, horizon=21, **kwargs)
+        t = trades if not kwargs else bs.short_vol_backtest(market, HORIZON, **kwargs)
         robustness.append(
             {
                 "variant": label,
                 "n_trades": len(t),
                 "pnl_mean": float(t["pnl"].mean()),
                 "pnl_mean_se": float(t["pnl"].std(ddof=1) / math.sqrt(len(t))),
+                "t_hac": float(t["pnl"].mean()) / hac_std_error(t["pnl"]),
                 "prob_profit": float((t["pnl"] > 0).mean()),
                 "pnl_worst": float(t["pnl"].min()),
             }
         )
-    offsets = [bs.short_vol_backtest(market, horizon=21, offset=o)["pnl"] for o in range(21)]
-    offset_means = [float(o.mean()) for o in offsets]
+    # The first trade date is arbitrary: repeat the study for each of the possible calendars.
+    calendars = [bs.short_vol_backtest(market, HORIZON, offset=o) for o in range(HORIZON)]
+    offset_means = [float(c["pnl"].mean()) for c in calendars]
+    offset_worst = [c.loc[c["pnl"].idxmin()] for c in calendars]
+    worst_overall = min(offset_worst, key=lambda row: float(row["pnl"]))
+    break_even = [break_even_vol_shift(market, o) for o in range(HORIZON)]
     summary = {
         "n_trades": n,
         "first_date": str(trades["start"].iloc[0].date()),
@@ -564,6 +604,16 @@ def r4_spy(data_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, Any]]:
         ),
         "offset_mean_min": min(offset_means),
         "offset_mean_max": max(offset_means),
+        "n_offsets": HORIZON,
+        "offset_worst_min": float(worst_overall["pnl"]),
+        "offset_worst_min_start": str(worst_overall["start"].date()),
+        "offset_worst_median": float(np.median([row["pnl"] for row in offset_worst])),
+        "offset_worst_max": max(float(row["pnl"]) for row in offset_worst),
+        "pnl_mean_t_hac": float(pnl.mean()) / hac_std_error(pnl),
+        "pnl_autocorr_lag1": float(pnl.autocorr(1)),
+        "break_even_vol_shift": break_even[0],
+        "break_even_vol_shift_min": min(break_even),
+        "break_even_vol_shift_max": max(break_even),
         "mean_gamma": float(trades["gamma"].mean()),
         "mean_theta": float(trades["theta"].mean()),
         "mean_carry": float(trades["carry"].mean()),

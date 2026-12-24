@@ -21,6 +21,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+import bspricer as bs
+
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -79,6 +81,30 @@ def test_r4_is_reproduced_exactly_from_the_frozen_data():
     )
     committed_rob = pd.read_csv(RESULTS / "r4_spy_robustness.csv")
     pd.testing.assert_frame_equal(robustness, committed_rob, check_exact=False, rtol=1e-8)
+
+
+def test_hac_standard_error():
+    """Equals the i.i.d. formula with no lag; exceeds it for a positively correlated series."""
+    x = pd.Series([1.0, 1.2, 0.9, -0.5, -0.7, -0.4, 0.8, 1.1])
+    iid = float(x.std(ddof=0)) / math.sqrt(len(x))
+    assert run_results.hac_std_error(x, lags=0) == pytest.approx(iid)
+    assert run_results.hac_std_error(x, lags=1) > iid
+
+
+def test_r4_sensitivity_to_start_date_and_selling_vol(summary):
+    """The published calendar lies inside the range of the 21 calendars, and the mean P&L
+    vanishes at the published break-even selling vol."""
+    r4 = summary["r4"]
+    assert r4["offset_worst_min"] <= r4["worst_pnl"] <= r4["offset_worst_max"]
+    assert r4["offset_mean_min"] <= r4["pnl_mean"] <= r4["offset_mean_max"]
+    data = ROOT / "data" / "sample"
+    market = bs.align_market_data(
+        bs.load_price_series(data / "SPY_2020_2024.csv"),
+        bs.load_fred_series(data / "VIXCLS_2020_2024.csv"),
+        bs.load_fred_series(data / "DTB3_2020_2024.csv"),
+    )
+    at_break_even = bs.short_vol_backtest(market, vol_shift=r4["break_even_vol_shift"])
+    assert abs(at_break_even["pnl"].mean()) < 1e-4
 
 
 @pytest.mark.slow
