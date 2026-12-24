@@ -83,3 +83,27 @@ def test_synthetic_control_without_premium():
 def test_invalid_schedule_raises(market):
     with pytest.raises(ValueError):
         short_vol_backtest(market, horizon=21, offset=21)
+
+
+def test_costs_break_the_call_put_equality(market):
+    call = short_vol_backtest(market, cost=1e-4)["pnl"]
+    put = short_vol_backtest(market, cost=1e-4, option_type="put")["pnl"]
+    assert 1e-4 < (call - put).abs().max() < 0.05
+
+
+def test_stale_unsorted_or_short_data_raise(data_dir, market):
+    spy = bs.load_price_series(data_dir / "SPY_2020_2024.csv")
+    vix = bs.load_fred_series(data_dir / "VIXCLS_2020_2024.csv")
+    bills = bs.load_fred_series(data_dir / "DTB3_2020_2024.csv")
+    with pytest.raises(ValueError, match="missing"):
+        align_market_data(spy, vix.iloc[:100], bills)
+    with pytest.raises(ValueError, match="no common date"):
+        align_market_data(spy, vix.iloc[:0], bills)
+    with pytest.raises(ValueError, match="sorted"):
+        align_market_data(spy.iloc[::-1], vix, bills)
+    assert align_market_data(spy, vix.iloc[10:], bills).index[0] == vix.index[10]
+    with pytest.raises(ValueError, match="sorted"):
+        short_vol_backtest(market.iloc[::-1])
+    with pytest.raises(ValueError, match="too short"):
+        short_vol_backtest(market.iloc[:21])
+    assert len(short_vol_backtest(market.iloc[:22])) == 1

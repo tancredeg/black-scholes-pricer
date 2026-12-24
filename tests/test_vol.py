@@ -82,3 +82,9 @@ def test_loader_rejects_bad_files(tmp_path):
     neg.write_text("Date,Close\n2024-01-02,1\n2024-01-03,-2\n")
     with pytest.raises(ValueError, match="non-positive"):
         bs.load_price_series(neg)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), 0.0, -1.0])
+def test_realized_vol_rejects_bad_prices(bad):
+    with pytest.raises(ValueError, match="prices"):
+        bs.realized_vol(np.array([100.0, bad, 101.0]))

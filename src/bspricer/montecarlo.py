@@ -107,6 +107,8 @@ def mc_price(
     """
     otype = check_option_type(option_type)
     as_float_array("K", K, positive=True)
+    if n_paths < (4 if antithetic else 2):
+        raise ValueError("n_paths must be >= 2 (>= 4 if antithetic) to estimate a standard error")
     terminal = simulate_gbm(S, r - q, sigma, T, 1, n_paths, seed, antithetic=antithetic)[:, -1]
     payoff = np.maximum(terminal - K, 0.0) if otype == "call" else np.maximum(K - terminal, 0.0)
     discounted = np.exp(-r * T) * payoff

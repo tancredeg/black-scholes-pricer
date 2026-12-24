@@ -115,3 +115,9 @@ def test_crr_rejects_invalid_trees():
         bs.crr_price(S, K, 10.0, 0.5, 0.01, 2)
     with pytest.raises(ValueError):
         bs.crr_price(S, K, T, R, SIGMA, 0)
+
+
+@pytest.mark.parametrize(("n_paths", "antithetic"), [(1, False), (2, True)])
+def test_mc_needs_enough_paths_for_a_standard_error(n_paths, antithetic):
+    with pytest.raises(ValueError, match="standard error"):
+        bs.mc_price(100.0, 100.0, 1.0, 0.03, 0.2, n_paths, seed=0, antithetic=antithetic)

@@ -33,6 +33,8 @@ from bspricer.vol import TRADING_DAYS, realized_vol
 
 __all__ = ["align_market_data", "discount_yield_to_continuous", "short_vol_backtest"]
 
+MAX_STALE_DAYS = 5  # longest gap filled with the last observation
+
 
 def discount_yield_to_continuous(discount_percent: float, days: int = 91) -> float:
     r"""Convert a T-bill rate quoted on a discount basis (percent) to a continuous rate.
@@ -57,16 +59,27 @@ def align_market_data(
     """Align implied vol (in vol points) and T-bill rates on the trading days of ``prices``.
 
     Values are carried forward from the last available observation (FRED series have
-    holiday gaps); dates before the first observation are dropped. Returns columns
+    holiday gaps), over at most ``MAX_STALE_DAYS`` trading days: a longer gap raises
+    ``ValueError``. Dates before the first observation are dropped. Returns columns
     ``spot``, ``implied_vol`` (per unit) and ``rate`` (continuous).
     """
+    if not prices.index.is_monotonic_increasing:
+        raise ValueError("prices must be sorted by date")
     frame = pd.DataFrame({"spot": prices.astype(float)})
-    frame["implied_vol"] = implied_vol_points.reindex(frame.index).ffill() / 100.0
-    discount = tbill_discount_percent.reindex(frame.index).ffill()
+    frame["implied_vol"] = (
+        implied_vol_points.reindex(frame.index).ffill(limit=MAX_STALE_DAYS) / 100.0
+    )
+    discount = tbill_discount_percent.reindex(frame.index).ffill(limit=MAX_STALE_DAYS)
     frame["rate"] = [
         discount_yield_to_continuous(d) if np.isfinite(d) else np.nan for d in discount
     ]
-    return frame.dropna()
+    complete = frame.notna().all(axis=1)
+    if not complete.any():
+        raise ValueError("the three series have no common date")
+    frame = frame.loc[complete.idxmax() :]
+    if frame.isna().to_numpy().any():
+        raise ValueError(f"a series is missing for more than {MAX_STALE_DAYS} trading days")
+    return frame
 
 
 def short_vol_backtest(
@@ -86,11 +99,13 @@ def short_vol_backtest(
     horizon : option maturity and spacing between trades, in trading days.
     offset : index of the first trade date (0 <= offset < horizon), to test the
         sensitivity to the arbitrary start of the calendar.
-    vol_shift : added to the implied vol at inception (e.g. -0.02 sells 2 vol points
-        below the VIX, a rough allowance for VIX exceeding at-the-money implied vol).
+    vol_shift : added to the implied vol at inception, for the sale and for the hedge
+        (e.g. -0.02 sells 2 vol points below the VIX, a rough allowance for VIX
+        exceeding at-the-money implied vol).
     cost : proportional transaction cost per unit of traded notional.
-    option_type : the P&L is identical for calls and puts when ``q = 0`` (the engine is
-        put-call parity consistent), so this only changes the premium column.
+    option_type : without costs the P&L is identical for calls and puts, because ``q = 0``
+        here and the engine is put-call parity consistent. With costs it differs slightly:
+        the initial and final trades are not the same.
 
     Returns
     -------
@@ -101,6 +116,10 @@ def short_vol_backtest(
     otype = check_option_type(option_type)
     if horizon < 1 or not 0 <= offset < horizon:
         raise ValueError("need horizon >= 1 and 0 <= offset < horizon")
+    if not market.index.is_monotonic_increasing:
+        raise ValueError("market must be sorted by date")
+    if len(market) <= offset + horizon:
+        raise ValueError("market history too short for one trade")
     spots = market["spot"].to_numpy(dtype=np.float64)
     maturity = horizon / TRADING_DAYS
     rows: list[dict[str, object]] = []

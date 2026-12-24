@@ -13,7 +13,7 @@ Every number below is written by `scripts/run_results.py` into `results/` and co
 <!-- BEGIN GENERATED: key-results -->
 | Result | Measurement | Interpretation |
 |---|---|---|
-| **R1** Replication error vs. number of rebalances N | log-log slope **−0.496**; daily hedge: sd = 10.1 % of the premium | The error decays like 1/√N: halving it takes four times as many rebalances. |
+| **R1** Replication error vs. number of rebalances N | log-log slope **−0.496** for N ≥ 63 (daily or finer); daily hedge: sd = 10.1 % of the premium | The error decays like 1/√N: halving it takes four times as many rebalances. |
 | **R2** Optimal N with proportional costs | RMSE-optimal N\* = **504 / 168 / 84 / 42** at 2 / 5 / 10 / 20 bp one-way | The optimum is flat: at 10 bp, N from 72 to 126 is within 3 % of the minimum. Read N\* as an order of magnitude. |
 | **R3** Sold at 24 % vol, realised 20 % | R² of the P&L: **0.97** on the dollar-gamma-weighted variance gap, 0.49 on realised vol alone | The P&L depends on *where* variance is realised, not only on how much. |
 | **R4** SPY 2020–2024: 1-month ATM call sold at the VIX, hedged daily | mean **+0.41** per trade (t = 4.2), zero if sold 3.8 vol points below the VIX; worst trade **−2.04**, or −4.40 for the least favourable start date | Selling at the VIX earned a premium, but its size rests on the assumed selling vol and its tail on the calendar. |
@@ -108,7 +108,7 @@ Locked-in value e^{rT}(V(σᵢ) − V(σᵣ)) = +0.798: hedging at the realised 
 
 SE assumes independent months; t uses a Newey-West standard error with 3 lags, because consecutive trades are positively correlated (lag-1 autocorrelation 0.27).
 
-**Selling vol.** The mean P&L is zero when the option is sold 3.8 vol points below the VIX (3.3 to 4.7 points across start dates).
+**Selling vol.** Each variant is hedged at its own selling vol. The mean P&L is zero when the option is sold 3.8 vol points below the VIX (3.3 to 4.7 points across start dates).
 
 **Start date.** The first trade date is arbitrary. Over the 21 possible calendars the mean P&L stays between +0.34 and +0.54, but the worst trade ranges from −0.91 to −4.40 (sold on 2020-02-28), median −2.70. A single calendar says little about the tail.
 
@@ -119,16 +119,17 @@ SE assumes independent months; t uses a Newey-West standard error with 3 lags, b
 
 **Model.** Geometric Brownian motion with constant volatility σ, rate r and dividend yield q (Black-Scholes-Merton). Prices and Greeks are closed form; Greeks are raw partial derivatives (theta per year, vega per unit of vol). The closed form is cross-checked against an independent pure-Python implementation, central finite differences, the PDE residual, a CRR binomial tree (order 1 convergence) and Monte Carlo (order 1/2).
 
-**Hedging engine** (`bspricer.delta_hedge`). The hedger sells one European option at the Black-Scholes price for a selling volatility, holds Δ shares computed with a hedging volatility, finances the position in a cash account at r, receives the dividends on the shares held and pays a proportional cost on every trade, including the initial purchase and the final unwind. The step is Δt = T/N from the path grid. The P&L at expiry is decomposed exactly into initial mark, gamma (−½ΓδS²), theta (−ΘΔt), carry (financing and dividends), a third-order residual and costs. To leading order, gamma + theta + carry = ½ΓS²(σₕ²Δt − (δS/S)²): the seller earns the gap between the hedging variance and the realised variance, weighted by dollar gamma.
+**Hedging engine** (`bspricer.delta_hedge`). The hedger sells one European option at the Black-Scholes price for a selling volatility, holds Δ shares computed with a hedging volatility, finances the position in a cash account at r, receives the dividends on the shares held and pays a proportional cost on every trade, including the initial purchase and the final unwind. The step is Δt = T/N from the path grid. The P&L at expiry is decomposed exactly into initial mark, gamma (−½ΓδS²), theta (−ΘΔt), carry (financing and dividends), a higher-order residual and costs. To leading order, gamma + theta + carry = ½ΓS²(σₕ²Δt − (δS/S)²): the seller earns the gap between the hedging variance and the realised variance, weighted by dollar gamma.
 
 **Monte Carlo design (R1–R3).** At-the-money call, S₀ = K = 100, T = 3 months (63 trading days), r = 3 %, q = 0, realised σ = 20 %, real-world drift 7 %. Paths are simulated once on a grid of 1,008 steps (16 per trading day); a hedge rebalanced N times observes the same paths every 1,008/N steps (common random numbers), so differences between frequencies are not sampling noise. Seeds are fixed.
 
-**Real-data backtest (R4).** SPY daily closes adjusted for dividends (a total-return series, so q = 0), 2020-01-02 to 2024-12-30. Every 21 trading days, sell a 21-day at-the-money call at the VIX close of the inception day, with r from the 3-month T-bill (discount yield converted to a continuous rate), delta-hedge it once a day on the observed closes and hold it to expiry; the hedging volatility stays at the inception VIX and trades do not overlap. With q = 0 the engine gives the same P&L for a call and a put. Data are frozen in `data/sample/` (sources and checksums in [`data/sample/SOURCE.md`](data/sample/SOURCE.md)).
+**Real-data backtest (R4).** SPY daily closes adjusted for dividends (a total-return series, so q = 0), 2020-01-02 to 2024-12-30. Every 21 trading days, sell a 21-day at-the-money call at the VIX close of the inception day, with r from the 3-month T-bill (discount yield converted to a continuous rate), delta-hedge it once a day on the observed closes and hold it to expiry; the hedging volatility stays at the selling volatility of the inception day (the VIX, or the shifted VIX in the variants) and trades do not overlap. With q = 0 and no transaction cost the engine gives the same P&L for a call and a put. Data are frozen in `data/sample/` (sources and checksums in [`data/sample/SOURCE.md`](data/sample/SOURCE.md)).
 
 **Limits.**
 
 * Constant volatility and continuous GBM paths: no stochastic volatility, no jumps, no smile. Misspecification is studied as one wrong constant σ.
 * The VIX is not the implied vol of a 21-day at-the-money SPY option: it is a 30-calendar-day, variance-swap-style index on the S&P 500 that includes out-of-the-money puts, so it usually sits above at-the-money implied vol. No SPY option prices are used, so the size of the R4 premium is not established: the robustness table sells 2 and 3 vol points below the VIX and reports the break-even.
+* The VIX close is computed about 15 minutes after the 4 p.m. SPY close, so the selling vol and the initial spot are not exactly simultaneous.
 * The R4 option is a European option on the dividend-adjusted series, not a listed SPY option (American, written on the price).
 * Daily closes only: the real-data hedge is rebalanced once a day, and realised vol is close-to-close.
 * Costs are linear in traded notional: no market impact, no bid-ask on the option itself, no funding spread or margin.

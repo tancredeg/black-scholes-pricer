@@ -18,6 +18,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from bspricer._validation import as_float_array
+
 __all__ = [
     "TRADING_DAYS",
     "load_fred_series",
@@ -89,7 +91,7 @@ def realized_vol(prices: pd.Series | np.ndarray, periods_per_year: int = TRADING
     .. math:: \hat\sigma = \sqrt{\tfrac{252}{n}\textstyle\sum_{i=1}^{n} x_i^2},
         \quad x_i = \ln(S_i/S_{i-1})
     """
-    values = np.asarray(prices, dtype=np.float64)
+    values = as_float_array("prices", prices, positive=True)
     returns = np.diff(np.log(values))
     if returns.size == 0:
         raise ValueError("need at least two prices")

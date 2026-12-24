@@ -15,6 +15,11 @@
 ### Fixed
 * `variance_pnl` and `kamal_derman_std` validate their inputs (a negative maturity returned 0).
 * `bs_implied_vol` rejects array inputs with an explicit message.
+* Silent failures now raise: a market series missing for more than 5 trading days, unsorted or
+  too short market data in the backtest, `mc_price` with too few paths for a standard error,
+  `realized_vol` on missing or non-positive prices.
+* Documentation: the R1 slope is given with its range (N ≥ 63); the R4 variants are sold and
+  hedged at the shifted vol; calls and puts have the same P&L only without transaction costs.
 * CI actions updated to their Node 24 versions.
 
 ## v1.0.0 — 2026-10-28

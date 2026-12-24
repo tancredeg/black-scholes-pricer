@@ -39,7 +39,7 @@ def key_results(s: dict[str, Any]) -> str:
     rows = [
         (
             "**R1** Replication error vs. number of rebalances N",
-            f"log-log slope **{_num(r1['slope'], 3)}**; daily hedge: sd = "
+            f"log-log slope **{_num(r1['slope'], 3)}** for N ≥ 63 (daily or finer); daily hedge: sd = "
             f"{_pct(r1['daily_sd_pct_premium'] / 100, 1)} of the premium",
             "The error decays like 1/√N: halving it takes four times as many rebalances.",
         ),
@@ -204,7 +204,7 @@ def details(s: dict[str, Any]) -> str:
         "SE assumes independent months; t uses a Newey-West standard error with 3 lags, because consecutive "
         f"trades are positively correlated (lag-1 autocorrelation {_num(r4['pnl_autocorr_lag1'])}).",
         "",
-        f"**Selling vol.** The mean P&L is zero when the option is sold {_num(-100 * r4['break_even_vol_shift'], 1)} "
+        f"**Selling vol.** Each variant is hedged at its own selling vol. The mean P&L is zero when the option is sold {_num(-100 * r4['break_even_vol_shift'], 1)} "
         f"vol points below the VIX ({_num(-100 * r4['break_even_vol_shift_max'], 1)} to "
         f"{_num(-100 * r4['break_even_vol_shift_min'], 1)} points across start dates).",
         "",
